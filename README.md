@@ -75,3 +75,9 @@ GitHub Actions runs these checks and builds the static example reviews on pushes
 **Streamlit Community Cloud** can host the full app. Select this repository, branch `main`, entry point `app.py`, and Python 3.11 in the deployment form. The offline app works with an empty secrets configuration. Set a top-level `OPENAI_API_KEY` secret only if visitors should have access to provider-funded GPT calls. After deployment, set the GitHub Actions repository variable `STREAMLIT_APP_URL` to the real HTTPS app address and rerun the workflow. The landing page then links directly to the live app. [Community Cloud deployment instructions](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) · [GitHub Pages hosting](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
 
 To preview the static output locally, run `python -m scripts.build_site _site` and open `_site/index.html`.
+
+### Upload a new company report
+
+Choose **Other company**, enter the reporting entity, and upload a searchable PDF. Use **Review selected PDF pages** to investigate later sections of long reports. Narrative extraction has chunk and claim limits. The app also checks recognized performance tables throughout the selected pages. It requires two explicit year columns, a metric label, and one reported relative change in a status field. The report download includes both the displayed inputs and recalculation. A table match establishes internal arithmetic agreement only. With zero catalog evidence coverage the overall score is withheld and exported as null.
+
+To review a PDF inside your own ChatGPT account or configure a read-only catalog action in a compatible GPT editor, use the [ChatGPT setup page](https://adityamourya6.github.io/greencheck-ai/chatgpt.html). The action retrieves public records and requires no API key. Report uploads to ChatGPT happen in the user's chat.

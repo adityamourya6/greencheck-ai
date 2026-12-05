@@ -24,7 +24,12 @@ st.html("""<style>
 examples = json.loads((DATA / "examples.json").read_text(encoding="utf-8"))
 st.sidebar.title("GreenCheck AI")
 view = st.sidebar.radio("Workspace", ["Claim review", "Evidence library", "Scoring guide"])
-company = st.sidebar.selectbox("Company", list(examples))
+company = st.sidebar.selectbox("Company", [*examples, "Other company"])
+if company == "Other company":
+    company = st.sidebar.text_input("Company name", max_chars=160).strip()
+    if not company:
+        st.info("Enter the company named in your report to start.")
+        st.stop()
 records = get_evidence(company)
 st.sidebar.caption(f"{len(records)} evidence records · Corporate disclosures")
 st.sidebar.divider()
@@ -135,6 +140,10 @@ def guide():
 
 def external_review(result):
     st.subheader("Check other sources")
+    st.link_button(
+        "Connect my ChatGPT to the evidence library",
+        "https://adityamourya6.github.io/greencheck-ai/chatgpt.html",
+    )
     options = {item.claim.id: item for item in result.claims}
     selection = st.selectbox(
         "Claim to investigate",
@@ -217,6 +226,12 @@ def display(document, extraction, result):
         f"{document.word_count} input words · {extraction.extraction_mode} extraction. "
         "Coverage counts claims that could be checked against comparable evidence."
     )
+    if document.table_checks:
+        st.subheader("Arithmetic in the uploaded report")
+        st.caption(
+            "These comparisons use the report's own year columns and displayed figures. They measure internal agreement only. Page numbers refer to PDF pages."
+        )
+        st.dataframe(document.table_checks, hide_index=True)
     for warning in result.warnings:
         st.warning(warning)
     details, research, scoring = st.tabs(
@@ -237,25 +252,31 @@ def display(document, extraction, result):
                 )
                 for eid in item.evidence_ids:
                     row = by_id[eid]
-                    st.markdown(f"[{row.source_title}]({row.source_url}) · {row.locator} · `{eid}`")
-                with st.popover("Claim rubric details"):
-                    st.write(f"Experimental rubric: {item.final_score:g}/100")
-                    for key, reason in item.score_explanations.items():
-                        st.write(f"**{key.capitalize()}** — {reason}")
+                    st.markdown(
+                        f"[{row.source_title}]({row.source_url}) · {row.locator} · `{eid}`"
+                    )
+                if result.evidence_coverage:
+                    with st.popover("Claim rubric details"):
+                        st.write(f"Experimental rubric: {item.final_score:g}/100")
+                        for key, reason in item.score_explanations.items():
+                            st.write(f"**{key.capitalize()}** — {reason}")
     with research:
         external_reports = external_review(result)
     with scoring:
-        st.subheader(f"Experimental rubric · {result.overall_score:g}/100")
-        st.write(
-            "Read each bar as average points awarded out of 20. The rubric has no validated interpretation as a probability of greenwashing."
-        )
-        for name, value in result.dimensions.items():
-            st.progress(value / 20, text=f"{name.capitalize()}   ·   {value:g} / 20")
-        st.write(
-            f"Average capped claim score {result.average_claim_score:g}, less {result.contradiction_penalty:g} contradiction points, subject to a ceiling of {result.final_cap:g}."
-        )
-        for rule in result.applied_rules:
-            st.write(rule)
+        if result.overall_score is None:
+            st.info("Score withheld because no claim has comparable catalog evidence.")
+        else:
+            st.subheader(f"Experimental rubric · {result.overall_score:g}/100")
+            st.write(
+                "Read each bar as average points awarded out of 20. The rubric has no validated interpretation as a probability of greenwashing."
+            )
+            for name, value in result.dimensions.items():
+                st.progress(value / 20, text=f"{name.capitalize()}   ·   {value:g} / 20")
+            st.write(
+                f"Average capped claim score {result.average_claim_score:g}, less {result.contradiction_penalty:g} contradiction points, subject to a ceiling of {result.final_cap:g}."
+            )
+            for rule in result.applied_rules:
+                st.write(rule)
     payload = {
         "source": {
             "type": document.source_type,
@@ -264,6 +285,7 @@ def display(document, extraction, result):
         },
         "extraction_mode": extraction.extraction_mode,
         "external_reviews": external_reports,
+        "report_table_checks": document.table_checks,
         **result.model_dump(),
     }
     st.download_button(
@@ -282,8 +304,16 @@ def review():
             "1. Select the company in the sidebar.\n2. Choose **Text**, **PDF** or **Website**, provide your passage, then select **Analyze passage**.\n3. Read **Results** below. Open a finding for its calculation, chart when available, and original source."
         )
     source = st.radio(
-        "Input", ["Example", "Text", "PDF", "Website"], horizontal=True, key="input_source"
+        "Input",
+        (
+            ["Example", "Text", "PDF", "Website"]
+            if company in examples
+            else ["PDF", "Text", "Website"]
+        ),
+        horizontal=True,
+        key="input_source",
     )
+    page_range = None
     filename = "document.pdf"
     if source == "Example":
         with st.expander("View or edit the example passage"):
@@ -300,6 +330,11 @@ def review():
         upload = st.file_uploader("Searchable PDF", type=["pdf"])
         content = upload.getvalue() if upload else b""
         filename = upload.name if upload else filename
+        if st.checkbox("Review selected PDF pages"):
+            cols = st.columns(2)
+            first = cols[0].number_input("First PDF page", min_value=1, value=1)
+            last = cols[1].number_input("Last PDF page", min_value=1, value=first)
+            page_range = (first, last)
     else:
         content = st.text_input("Public webpage URL", placeholder="https://…")
     key = os.getenv("OPENAI_API_KEY")
@@ -321,13 +356,22 @@ def review():
                     content,
                     filename,
                     create_client(key) if live else None,
+                    page_range,
                 )
-            st.session_state.review_result = (company, source, filename, content, live, result)
+            st.session_state.review_result = (
+                company,
+                source,
+                filename,
+                content,
+                live,
+                page_range,
+                result,
+            )
         except (IngestionError, ScoringError) as error:
             st.error(str(error))
     saved = st.session_state.get("review_result")
-    if saved and saved[:5] == (company, source, filename, content, live):
-        display(*saved[5])
+    if saved and saved[:6] == (company, source, filename, content, live, page_range):
+        display(*saved[6])
     elif not submitted and source == "Example" and content == examples[company] and not live:
         display(*offline_example(company))
     elif not submitted:

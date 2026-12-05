@@ -5,11 +5,11 @@ import json
 import os
 from html import escape
 from pathlib import Path
-from shutil import copytree
+from shutil import copyfile, copytree
 from string import Template
 from urllib.parse import urlsplit
 
-from modules.evidence import DATA, catalog
+from modules.evidence import COMPANIES, DATA, catalog, get_evidence
 from modules.pipeline import analyze
 from modules.research import HM_2023, HM_2025
 from modules.results_view import OUTCOME, comparison_figure
@@ -118,6 +118,14 @@ def render(app_url="", company="Shell plc"):
 def build(directory, app_url=""):
     directory.mkdir(parents=True, exist_ok=True)
     copytree(ROOT / "site/assets", directory / "assets", dirs_exist_ok=True)
+    copyfile(ROOT / "site/chatgpt.html", directory / "chatgpt.html")
+    folder = directory / "catalog"
+    folder.mkdir(exist_ok=True)
+    for slug, aliases in COMPANIES.items():
+        rows = [record.model_dump() for record in get_evidence(slug)]
+        (folder / f"{slug}.json").write_text(
+            json.dumps({"company": aliases[0], "records": rows}), encoding="utf8"
+        )
     for company, filename in PAGES.items():
         (directory / filename).write_text(render(app_url, company), encoding="utf-8")
 

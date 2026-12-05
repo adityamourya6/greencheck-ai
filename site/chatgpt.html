@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Review a report in ChatGPT | GreenCheck AI</title><link rel="stylesheet" href="assets/results.css"></head>
+<body><header><div class="wrap mast"><a class="brand" href="index.html">GreenCheck AI</a></div></header><main class="wrap">
+<h1>Review a report in your ChatGPT</h1>
+<p class="intro">Attach your PDF in your own chat. GreenCheck requires no OpenAI API key for this workflow.</p>
+<h2>Take a report into chat</h2>
+<p>Copy the brief below, open ChatGPT, attach your PDF, and send the brief. File upload and web search availability depend on your account. The conversation stays in your ChatGPT account.</p>
+<textarea readonly rows="8" style="width:100%" aria-label="Report review brief">Review my attached environmental report. Identify the company, edition, PDF page, metric, unit, boundary and years for each numerical claim. Quote the relevant row. Recalculate changes from the displayed figures. Separate internal arithmetic agreement from external corroboration. Search for conflicting primary datasets and link to original pages. If sources reuse a disclosure, explain that relationship. Flag unresolved comparisons. State which pages you covered. Leave a company score unassigned.</textarea>
+<p><a class="primary" href="https://chatgpt.com/">Open ChatGPT to attach your report</a></p>
+<h2>Connect a compatible custom GPT to the public evidence library</h2>
+<p>If your GPT editor offers Actions, open the editor on the web, choose Create new action and select None for authentication. Import the schema URL below and test the getCompanyEvidence action with shell. After saving, open that GPT to attach your report. Your workspace must allow the website domain.</p>
+<p><a href="assets/chatgpt-action.json">GreenCheck action schema</a></p>
+<code style="overflow-wrap:anywhere">https://adityamourya6.github.io/greencheck-ai/assets/chatgpt-action.json</code>
+<p>The action reads public records for Shell, Delta and H&amp;M. Aramco and other companies require original sources outside this catalog. Uploaded documents are processed in ChatGPT. The website receives only the catalog lookup.</p>
+<p><a href="https://help.openai.com/en/articles/9442513-configuring-actions-in-gpts">OpenAI account and editor requirements</a></p>
+</main></body></html>

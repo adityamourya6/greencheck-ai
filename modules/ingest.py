@@ -10,6 +10,7 @@ import pymupdf
 import urllib3
 from bs4 import BeautifulSoup
 
+from modules.report_tables import compare_rows
 from modules.schemas import IngestionResult
 
 # Configuration
@@ -136,7 +137,9 @@ def ingest_text(company: str, text: str) -> IngestionResult:
 # Pdf ingestion
 
 
-def ingest_pdf(company: str, pdf_bytes: bytes, filename: str = "document.pdf") -> IngestionResult:
+def ingest_pdf(
+    company: str, pdf_bytes: bytes, filename: str = "document.pdf", page_range=None
+) -> IngestionResult:
 
     if not pdf_bytes:
         raise IngestionError("The uploaded PDF is empty.")
@@ -150,6 +153,7 @@ def ingest_pdf(company: str, pdf_bytes: bytes, filename: str = "document.pdf") -
     pages = []
     warnings = []
     unreadable_pages = []
+    table_checks = []
     total_chars = 0
 
     try:
@@ -169,8 +173,23 @@ def ingest_pdf(company: str, pdf_bytes: bytes, filename: str = "document.pdf") -
                     "Upload a smaller section."
                 )
 
-            for page_number, page in enumerate(document, start=1):
-                page_text = page.get_text("text", sort=True).strip()
+            first, last = page_range or (1, page_count)
+            if not 1 <= first <= last <= page_count:
+                raise IngestionError(f"Choose PDF pages between 1 and {page_count}, in order.")
+            if page_range:
+                warnings.append(
+                    f"Review limited to PDF pages {first} through {last} of {page_count}."
+                )
+            for page_number in range(first, last + 1):
+                page = document[page_number - 1]
+                blocks = page.get_text("blocks")
+                page_text = "\n".join(" ".join(b[4].split()) for b in blocks if b[6] == 0)
+                if "Status" in page_text and re.search(r"by [0-9.]+%", page_text):
+                    try:
+                        for table in page.find_tables().tables:
+                            table_checks.extend(compare_rows(table.extract(), page_number))
+                    except (ValueError, RuntimeError):
+                        warnings.append(f"Table layout could not be read on page {page_number}.")
 
                 if len(page_text) < MIN_TEXT_CHARS:
                     unreadable_pages.append(page_number)
@@ -205,7 +224,7 @@ def ingest_pdf(company: str, pdf_bytes: bytes, filename: str = "document.pdf") -
             "Pages with insufficient extractable text: " + ", ".join(map(str, unreadable_pages))
         )
 
-    return build_result(
+    result = build_result(
         company=company,
         source_type="pdf",
         source_name=filename,
@@ -213,6 +232,8 @@ def ingest_pdf(company: str, pdf_bytes: bytes, filename: str = "document.pdf") -
         page_count=page_count,
         warnings=warnings,
     )
+    result.table_checks = table_checks
+    return result
 
 
 # Website url validation
@@ -315,7 +336,9 @@ def download_website(url: str, *, research=False):
                     raise IngestionError("This page requires compression. Paste its visible text.")
                 body = response.read(limit + 1, decode_content=False)
                 if len(body) > limit:
-                    raise IngestionError(f"Website exceeds the {limit // (1024 * 1024)} MB download limit.")
+                    raise IngestionError(
+                        f"Website exceeds the {limit // (1024 * 1024)} MB download limit."
+                    )
                 return body, url
         except (urllib3.exceptions.HTTPError, OSError, ValueError) as error:
             raise IngestionError("Could not retrieve the website. Try pasting its text.") from error
@@ -413,7 +436,7 @@ def ingest_url(company: str, url: str) -> IngestionResult:
 
 
 def ingest(
-    company: str, source_type: str, content, filename: str = "document.pdf"
+    company: str, source_type: str, content, filename: str = "document.pdf", page_range=None
 ) -> IngestionResult:
 
     source_type = source_type.strip().lower()
@@ -422,7 +445,7 @@ def ingest(
         return ingest_text(company, content)
 
     if source_type == "pdf":
-        return ingest_pdf(company, content, filename)
+        return ingest_pdf(company, content, filename, page_range)
 
     if source_type == "url":
         return ingest_url(company, content)

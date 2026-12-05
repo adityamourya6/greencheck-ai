@@ -1,0 +1,15 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "GreenCheck evidence library", "version": "1.0.0"},
+  "servers": [{"url": "https://adityamourya6.github.io/greencheck-ai"}],
+  "paths": {
+    "/catalog/{company}.json": {
+      "get": {
+        "operationId": "getCompanyEvidence",
+        "description": "Read the public GreenCheck evidence records for a catalog company. An unlisted company has no catalog evidence. For an uploaded report compare dated rows and search for competing original publications separately.",
+        "parameters": [{"name": "company", "in": "path", "required": true, "schema": {"type": "string", "enum": ["delta", "hm", "shell"]}}],
+        "responses": {"200": {"description": "Company disclosure records with dates, units, boundaries and primary publication URLs.", "content": {"application/json": {"schema": {"type": "object", "properties": {"company": {"type": "string"}, "records": {"type": "array", "items": {"type": "object", "properties": {"metric": {"type": "string"}, "source_url": {"type": "string"}}}}}}}}}}
+      }
+    }
+  }
+}

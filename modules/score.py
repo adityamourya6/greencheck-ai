@@ -480,7 +480,7 @@ def score_analysis(company, claims, evidence, warnings=()):
     return AnalysisResult(
         scoring_version=SCORING_VERSION,
         company=company,
-        overall_score=final,
+        overall_score=final if coverage else None,
         grade=grade,
         verdict=f"{grade} for the assessed passage.",
         risk_level=get_risk_level(contradiction, coverage),

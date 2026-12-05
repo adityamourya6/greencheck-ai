@@ -40,6 +40,7 @@ class IngestionResult(BaseModel):
     source_name: str
     source_url: str | None = None
 
+    table_checks: list[dict] = Field(default_factory=list)
     raw_text: str
     clean_text: str
 
@@ -181,7 +182,7 @@ class VerificationResult(BaseModel):
 class AnalysisResult(BaseModel):
     company: str
 
-    overall_score: float = Field(ge=0, le=100)
+    overall_score: float | None = Field(ge=0, le=100)
 
     raw_score: float = Field(default=0, ge=0, le=100)
 

@@ -1,0 +1,73 @@
+# GreenCheck AI
+
+[![Test and publish](https://github.com/adityamourya6/greencheck-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/adityamourya6/greencheck-ai/actions/workflows/ci.yml)
+
+GreenCheck AI reviews an environmental claim against a small, inspectable evidence catalog. Paste a passage, upload a searchable PDF, or import a public webpage. The Streamlit dashboard shows the original quotation, verification method, source records, arithmetic and scoring breakdown. Download the result as JSON.
+
+[Explore the example reviews on GitHub Pages](https://adityamourya6.github.io/greencheck-ai/)
+
+## Run locally
+
+Use Python 3.11 or 3.12. From the cloned repository, create and activate a virtual environment.
+
+```sh
+python -m venv .venv
+```
+
+On Windows PowerShell run ` .\.venv\Scripts\Activate.ps1`. On macOS or Linux run `source .venv/bin/activate`. Then run the following commands.
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Open the local address printed by Streamlit. Select **Shell plc**, keep **Example**, and choose **Analyze passage**. The first example compares 72 million tonnes in 2016 with 50 million in 2023. Changing the claimed reduction from 31% to 80% produces a contradiction and shows the same two source rows.
+
+## What ships
+
+| Part | Implementation |
+| --- | --- |
+| 1 · Foundation | Configuration, validated claim, evidence and result models |
+| 2 · Evidence | 44 records from eight primary publications for Delta, Shell and H&M Group. Each record links to its publication and source location. See the [data notes](data/README.md). |
+| 3 · Ingestion | Text cleaning, page-aware PDF parsing and HTML extraction with response limits and public-network checks at every redirect |
+| 4 · Extraction | Structured GPT output or offline sentence rules, overlapping chunks, exact source quotation checks, page and chunk references, deduplication and bounded processing |
+| 5 · Verification | Comparable-year inventory changes, absolute levels, target checks, published citations and optional contextual GPT review |
+| 6 · Scoring | Five dimensions, per-claim scores, overall caps, contradiction penalty, coverage and grades |
+
+The local app starts in offline mode. Pasted text, searchable PDFs, examples, scoring and the evidence library work without internet after installation. Website import requires connectivity. Image-only PDFs need OCR before upload. Offline extraction works best on a complete sentence with one assertion, explicit years and the company’s reported scope. Website extraction may omit charts and content loaded by JavaScript.
+
+### Optional GPT mode
+
+Set `OPENAI_API_KEY` in the process environment or as a top-level Streamlit secret. Streamlit makes top-level secrets available as environment variables. Use `OPENAI_MODEL` to select a model with Responses API structured-output support. The default is `gpt-4o-mini`. In the dashboard, enable GPT explicitly. It sends document chunks and the relevant evidence to OpenAI with response storage disabled. Local and cloud credentials belong outside Git. The app does not read a dotenv file.
+
+GPT extracts claims from at most eight chunks with up to 40 claims per analysis. Numerical claims stay on the deterministic path. For qualitative claims, the verifier supplies matching company methodology records with matching year and scope, accepts only supplied evidence IDs, and limits contextual checks to eight per analysis. Incomplete or failed model calls fall back to rules or an inconclusive verdict. Unrecognized wording, boundaries, metrics or periods can yield **Unverifiable** even when a human could verify the claim.
+
+### Reading the score
+
+Evidence, specificity, consistency, completeness and verifiability each contribute up to 20 points. Higher scores indicate stronger credibility for the assessed passage. Coverage is the fraction of extracted claims that have a Supported or Contradicted outcome backed by comparable evidence.
+
+1. Cap each Contradicted or Vague claim at 39 and each Unverifiable claim at 59.
+2. Average capped claim scores, then subtract 15 times the fraction of contradicted claims.
+3. Apply the tightest ceiling. Any contradiction caps the result at 79. A contradiction rate of at least 25% caps it at 59, and at least 50% caps it at 39. Coverage below 50% caps it at 59, and below 25% caps it at 39.
+4. Grade the result as Credible (80+), Mixed (60+), or Weak (40+). Below 40, a contradiction gives High Greenwashing Risk. Otherwise the grade is Low Credibility – Not Established. Coverage below 25% always produces Insufficient Evidence. Empty extractions receive no score.
+
+A low score can reflect missing information. The rubric is an uncalibrated screening tool for the supplied text. Review the cited records before drawing conclusions about a company. Percentage changes use a 0.5 percentage-point tolerance, or 1 point for approximate language. Absolute levels require equality in tonnes. Target matches establish the published commitment only.
+
+## Tests and continuous integration
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pip check
+python -m ruff check .
+python -m pytest -q
+```
+
+GitHub Actions runs these checks and builds the static example reviews on pushes and pull requests under Python 3.11 and 3.12. Tests include PDF ingestion, URL validation, extraction and fallback, scope and period comparisons, rubric thresholds, mocked GPT responses, and a Streamlit dashboard interaction. The test suite requires no API keys or network services.
+
+## Deployment
+
+**GitHub Pages** serves a static site containing example reviews generated by the actual analysis pipeline. Pages cannot run the Python Streamlit server. The workflow deploys the site after both Python test jobs pass on `main`. In a fork, select **Settings → Pages → Source → GitHub Actions** and update the repository links.
+
+**Streamlit Community Cloud** can host the full app. Select this repository, branch `main`, entry point `app.py`, and Python 3.11 in the deployment form. The offline app works with an empty secrets configuration. Set a top-level `OPENAI_API_KEY` secret only if visitors should have access to provider-funded GPT calls. After deployment, set the GitHub Actions repository variable `STREAMLIT_APP_URL` to the real HTTPS app address and rerun the workflow. The landing page then links directly to the live app. [Community Cloud deployment instructions](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) · [GitHub Pages hosting](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
+
+To preview the static output locally, run `python -m scripts.build_site _site` and open `_site/index.html`.

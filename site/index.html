@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Trace environmental claims to corporate disclosures, calculations and reporting boundaries.">
+<title>GreenCheck AI | Environmental claim review</title>
+<style>
+:root{color-scheme:light;--ink:#17352c;--green:#145b43;--paper:#f6f7ef;--rule:#b7c8bb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
+main,header,footer{max-width:1140px;margin:auto;padding:1.5rem clamp(20px,5vw,68px)}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1.2rem}header{border-bottom:1px solid var(--rule)}
+a{color:var(--green);text-underline-offset:4px}a:focus-visible,summary:focus-visible{outline:3px solid #a35120}
+.brand{font-weight:750;letter-spacing:-.045em;font-size:1.5rem}.brand i{font-family:Georgia,serif;font-weight:normal}
+.hero{display:grid;grid-template-columns:1.3fr .85fr;gap:clamp(1rem,5vw,4rem);align-items:center;padding:4rem 0}
+h1,h2,h3,p{margin:0 0 .7rem}h1,h2{font:normal clamp(2.6rem,6vw,5.1rem)/.99 Georgia,serif;letter-spacing:-.055em}
+h2{font-size:2.5rem}h3{font-size:1.12rem}.hero p{max-width:40ch;margin:1.5rem 0}
+.btn{display:inline-block;background:var(--green);color:white;padding:.65rem 1rem;border-radius:5px;text-decoration:none;font-weight:650}
+figure{margin:0;background:#e2ebe1;border-radius:14px;padding:1.6rem}figure h3{font:normal 1.5rem Georgia,serif}
+.bar{height:.85rem;background:var(--green);border-radius:0 6px 6px 0;margin:.3rem 0 .7rem}.baseline{width:100%;opacity:.43}.comparison{width:69.4444%}
+small,figcaption,.meta{font-size:.84rem;color:#40594f}figcaption{margin-top:1rem}
+.reports{padding:2rem 0;border-top:1px solid var(--rule)}details{border-top:1px solid var(--rule);padding:1rem 0}
+summary{cursor:pointer;font-weight:650}.claim{padding:1rem 0;border-bottom:1px dotted var(--rule)}.claim:last-child{border:0}
+blockquote{margin:.55rem 0;font:normal 1.24rem/1.4 Georgia,serif}.status{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;font-weight:650}
+footer{border-top:1px solid var(--rule);flex-wrap:wrap}@media(max-width:720px){.hero{grid-template-columns:1fr;padding:2rem 0}.hero p{margin:1rem 0}header a{font-size:.9rem}}
+</style></head>
+<body><header><span class="brand">GreenCheck <i>AI</i></span><a href="$repo">Public repository ↗</a></header>
+<main><section class="hero"><div><h1>Check the claim.<br>See the evidence.</h1><p>Trace environmental claims to reported figures, compare like-for-like emissions and inspect how each claim earns its score.</p>$app_link</div>
+<figure><h3>Shell’s reported Scope 1 emissions</h3><small>Million tonnes of CO₂ equivalent · operational control</small>
+<div style="margin-top:1.3rem">2016 · 72 Mt</div><div class="bar baseline"></div><div>2023 · 50 Mt</div><div class="bar comparison"></div>
+<figcaption>The two inventory entries imply a 30.6% decrease. <a href="$shell_source">Shell Sustainability Report 2023</a></figcaption></figure></section>
+<section class="reports"><h2>Explore a claim review</h2><p>These examples use illustrative passages and the same offline engine as the Streamlit app. Expand a company to inspect the calculations and sources.</p>
+$reports</section></main><footer><span>$count records · 3 companies · rubric 1.0</span><a href="$repo/tree/main/data">Explore the evidence catalog ↗</a></footer></body></html>

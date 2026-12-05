@@ -1,0 +1,50 @@
+{
+  "delta_inventory": {
+    "publisher": "Delta Air Lines",
+    "title": "Delta Difference Report 2024",
+    "url": "https://esghub.delta.com/content/esg/en/2024/historical-ghg-emissions-data.html",
+    "accessed": "2026-12-05"
+  },
+  "delta_goals": {
+    "publisher": "Delta Air Lines",
+    "title": "Additional Climate-Related Disclosures, 2025",
+    "url": "https://esghub.delta.com/content/esg/en/2025/climate-related-disclosures.html",
+    "accessed": "2026-12-05"
+  },
+  "delta_saf": {
+    "publisher": "Delta Air Lines",
+    "title": "ESG Report 2023",
+    "url": "https://esghub.delta.com/content/dam/esg/2023/pdf/Delta-2023-ESG-Report.pdf#page=31",
+    "accessed": "2026-12-05"
+  },
+  "shell_inventory": {
+    "publisher": "Shell plc",
+    "title": "Sustainability Report 2023",
+    "url": "https://www.shell.com/sustainability/reporting-centre/reporting-centre-archive/_jcr_content/root/main/section_2106585602/tabs/tab/text_copy/links/item0.stream/1742906426699/4ef5cfa607e5e308ad8a68fc3ddffbe6342f8fa8/shell-sustainability-report-2023.pdf#page=28",
+    "accessed": "2026-12-05"
+  },
+  "shell_targets": {
+    "publisher": "Shell plc",
+    "title": "Annual Report and Accounts 2025",
+    "url": "https://www.shell.com/investors/results-and-reporting/annual-report/_jcr_content/root/main/section/promo/links/item0.stream/1774544186011/5727c329a58b5eb7a54442c0a03f562a5aef1159/shell-annual-report-2025-interactive.pdf#page=191",
+    "accessed": "2026-12-05"
+  },
+  "shell_faq": {
+    "publisher": "Shell plc",
+    "title": "Our climate target – FAQs",
+    "url": "https://www.shell.com/what-we-do/our-strategy/sustainability/climate/our-climate-target-faqs.html",
+    "accessed": "2026-12-05"
+  },
+  "hm_inventory": {
+    "publisher": "H&M Group",
+    "title": "Annual and Sustainability Report 2025",
+    "url": "https://hmgroup.com/wp-content/uploads/2026/03/HM-Group-Annual-and-Sustainability-Report-2025.pdf#page=32",
+    "accessed": "2026-12-05"
+  },
+  "hm_goals": {
+    "publisher": "H&M Group",
+    "title": "Annual and Sustainability Report 2024",
+    "url": "https://hmgroup.com/wp-content/uploads/2025/03/HM-Group-Annual-and-sustainability-report-2024.pdf#page=32",
+    "accessed": "2026-12-05"
+  }
+}

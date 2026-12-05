@@ -1,0 +1,7 @@
+streamlit>=1.46,<2
+openai>=1.82,<3
+pydantic>=2.10,<3
+PyMuPDF>=1.26,<2
+beautifulsoup4>=4.13,<5
+urllib3>=2.5,<3
+certifi>=2025.1.31

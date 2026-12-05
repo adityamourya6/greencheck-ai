@@ -9,6 +9,8 @@ def test_dashboard_review_change_and_navigation(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     app = AppTest.from_file(str(APP), default_timeout=30).run()
     assert not app.exception
+    assert app.metric[0].value == "2 / 3"
+    assert any(title.value == "Results for Shell plc" for title in app.header)
     app.button[0].click().run()
     assert not app.exception and app.metric[2].value == "0 / 3"
     app.text_area[0].set_value(

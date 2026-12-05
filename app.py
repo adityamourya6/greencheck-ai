@@ -9,9 +9,16 @@ from modules.evidence import DATA, get_evidence
 from modules.extract import create_client
 from modules.ingest import IngestionError
 from modules.pipeline import analyze
+from modules.results_view import OUTCOME, comparison_figure
 from modules.score import ScoringError
 
 st.set_page_config(page_title="GreenCheck AI · Claim review", page_icon="🌿", layout="wide")
+chart_css = (DATA.parent / "site/assets/chart.css").read_text(encoding="utf-8")
+st.html("""<style>
+    [data-testid="stMainBlockContainer"] {max-width: 70rem; padding-top: 2.7rem}
+    [data-testid="stSidebar"] {border-right: 1px solid #c5d2d4}
+    [data-testid="stMetric"] {border-bottom: 3px solid #75a89f; padding-bottom: .4rem}
+    </style>""")
 examples = json.loads((DATA / "examples.json").read_text(encoding="utf-8"))
 st.sidebar.title("GreenCheck AI")
 view = st.sidebar.radio("Workspace", ["Claim review", "Evidence library", "Scoring guide"])
@@ -94,27 +101,32 @@ def guide():
 
 
 def display(document, extraction, result):
-    st.divider()
-    st.caption(f"PASSAGE REVIEW   /   {result.company.upper()}")
-    st.header(result.grade)
+    st.header(f"Results for {result.company}", anchor="results")
+    st.caption(
+        "Worked example using illustrative wording."
+        if st.session_state.input_source == "Example"
+        else f"Review of {document.source_name}"
+    )
     cards = st.columns(3)
-    cards[0].metric("Credibility", f"{result.overall_score:g} / 100")
+    cards[0].metric("Supported claims", f"{result.supported_count} / {result.total_claims}")
     cards[1].metric("Evidence coverage", f"{result.evidence_coverage:g}%")
     cards[2].metric("Contradicted claims", f"{result.contradicted_count} / {result.total_claims}")
     st.caption(
-        f"{document.word_count} input words · {extraction.extraction_mode} extraction · {result.risk_level}"
+        f"{document.word_count} input words · {extraction.extraction_mode} extraction. "
+        "Coverage counts claims that could be checked against comparable evidence."
     )
     for warning in result.warnings:
         st.warning(warning)
-    details, scoring = st.tabs(["Claim findings", "Score calculation"])
+    details, scoring = st.tabs(["Claim findings", "Scoring breakdown"])
     by_id = {r.id: r for r in result.evidence}
     with details:
         for item in result.claims:
-            with st.expander(
-                f"{item.claim.id}   ·   {item.status}   ·   {item.final_score:g}/100", expanded=True
-            ):
+            with st.expander(f"{item.claim.id}   ·   {OUTCOME[item.status]}", expanded=True):
                 st.text(item.claim.original_quote)
                 st.text(item.reason)
+                figure = comparison_figure(item, by_id)
+                if figure:
+                    st.html(f"<style>{chart_css}</style>{figure}")
                 location = f"Page {item.claim.source_page} · " if item.claim.source_page else ""
                 st.caption(
                     f"{location}Chunk {item.claim.source_chunk} · {item.verification_method.replace('_', ' ')}"
@@ -122,16 +134,15 @@ def display(document, extraction, result):
                 for eid in item.evidence_ids:
                     row = by_id[eid]
                     st.markdown(f"[{row.source_title}]({row.source_url}) · {row.locator} · `{eid}`")
-                st.caption(
-                    "  ·  ".join(
-                        f"{name.capitalize()} {points}/20"
-                        for name, points in item.scores.model_dump().items()
-                    )
-                )
-                with st.popover("Point breakdown"):
+                with st.popover("Claim rubric details"):
+                    st.write(f"Experimental rubric: {item.final_score:g}/100")
                     for key, reason in item.score_explanations.items():
                         st.write(f"**{key.capitalize()}** — {reason}")
     with scoring:
+        st.subheader(f"Experimental rubric · {result.overall_score:g}/100")
+        st.write(
+            "Read each bar as average points awarded out of 20. The rubric has no validated interpretation as a probability of greenwashing."
+        )
         for name, value in result.dimensions.items():
             st.progress(value / 20, text=f"{name.capitalize()}   ·   {value:g} / 20")
         st.write(
@@ -157,15 +168,21 @@ def display(document, extraction, result):
 
 
 def review():
-    st.title("Environmental claim review")
-    st.write(
-        "Check a passage against published emissions inventories and climate targets. Open each finding to trace the figures behind it."
+    st.title("Review a claim")
+    st.write("Explore the example results below, or choose an input to check your own passage.")
+    with st.expander("How to use GreenCheck"):
+        st.markdown(
+            "1. Select the company in the sidebar.\n2. Choose **Text**, **PDF** or **Website**, provide your passage, then select **Analyze passage**.\n3. Read **Results** below. Open a finding for its calculation, chart when available, and original source."
+        )
+    source = st.radio(
+        "Input", ["Example", "Text", "PDF", "Website"], horizontal=True, key="input_source"
     )
-    source = st.radio("Input", ["Example", "Text", "PDF", "Website"], horizontal=True)
     filename = "document.pdf"
     if source == "Example":
-        st.caption("Illustrative wording written for this tool. Edit a number to compare outcomes.")
-        content = st.text_area("Passage", examples[company], key=f"example-{company}", height=145)
+        with st.expander("View or edit the example passage"):
+            content = st.text_area(
+                "Passage", examples[company], key=f"example-{company}", height=145
+            )
     elif source == "Text":
         content = st.text_area(
             "Passage",
@@ -186,7 +203,8 @@ def review():
     )
     if not key:
         st.caption("Offline mode is available without an API key.")
-    if st.button("Analyze passage", type="primary"):
+    submitted = st.button("Analyze passage", type="primary")
+    if submitted:
         st.session_state.pop("review_result", None)
         try:
             with st.spinner("Checking claims against the evidence library…"):
@@ -203,6 +221,15 @@ def review():
     saved = st.session_state.get("review_result")
     if saved and saved[:5] == (company, source, filename, content, live):
         display(*saved[5])
+    elif not submitted and source == "Example" and content == examples[company] and not live:
+        display(*offline_example(company))
+    elif not submitted:
+        st.caption("Select Analyze passage to see results for this input.")
+
+
+@st.cache_data(show_spinner=False)
+def offline_example(selected_company):
+    return analyze(selected_company, "text", examples[selected_company])
 
 
 if view == "Claim review":

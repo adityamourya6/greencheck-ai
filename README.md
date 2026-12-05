@@ -21,7 +21,7 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Open the local address printed by Streamlit. Select **Shell plc**, keep **Example**, and choose **Analyze passage**. The first example compares 72 million tonnes in 2016 with 50 million in 2023. Changing the claimed reduction from 31% to 80% produces a contradiction and shows the same two source rows.
+Open the local address printed by Streamlit. **Example** shows the selected company’s results immediately. In the Shell review, the chart compares 72 million tonnes in 2016 with 50 million in 2023. Open **View or edit the example passage**, change 31% to 80%, and select **Analyze passage** to see how the finding changes. To review your own material, choose **Text**, **PDF** or **Website**.
 
 ## What ships
 

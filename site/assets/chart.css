@@ -1,0 +1,22 @@
+.gc-chart {
+  margin: 0; color: #effaf8; background: #134844; border-radius: 16px 16px 5px 16px;
+  padding: clamp(20px, 3.2vw, 34px); font: 1rem/1.5 "Segoe UI", sans-serif;
+}
+.gc-chart h3 { margin: 0; color: #fff; font: 600 1.45rem/1.2 "Barlow", "Segoe UI", sans-serif; }
+.gc-chart .gc-unit { color: #c7e1db; margin: .35rem 0 1.4rem; font-size: .89rem; }
+.gc-row { display: grid; grid-template-columns: 4ch minmax(20px,1fr) max-content; align-items: center; gap: 12px; margin: .65rem 0; font-variant-numeric: tabular-nums; }
+.gc-bars { display: grid; grid-template-columns: 4ch minmax(20px,1fr) max-content; column-gap: 12px; }
+.gc-row { grid-column: 1/-1; grid-template-columns: subgrid; }
+.gc-row strong { color: #fff; text-align: right; }
+.gc-track { background: #285954; border-left: 1px solid #d4ede6; }
+.gc-bar { height: 17px; background: repeating-linear-gradient(120deg,#a0c6bf 0 3px,#91bcb5 3px 5px); }
+.gc-row:last-child .gc-bar { background: #abedc3; }
+.gc-chart .gc-change { color: #d7ece7; margin: 1.15rem 0; }
+.gc-change strong { color: #b6f3c6; }
+.gc-chart figcaption { margin: 0 0 .65rem; border-top: 1px solid #60847e; padding-top: .8rem; color: #e2f1ed; font-size: .91rem; }
+.gc-chart figcaption b { display: block; margin-bottom: .15rem; color: #fff; }
+.gc-chart a { color: #d7f8e4; text-underline-offset: 3px; }
+@supports not (grid-template-columns: subgrid) {
+  .gc-bars { display: block; }
+  .gc-row { grid-template-columns: 4ch minmax(20px,1fr) 8ch; }
+}

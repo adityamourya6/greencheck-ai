@@ -2,6 +2,7 @@
 
 import json
 import os
+from hashlib import sha256
 
 import streamlit as st
 
@@ -9,6 +10,7 @@ from modules.evidence import DATA, get_evidence
 from modules.extract import create_client
 from modules.ingest import IngestionError
 from modules.pipeline import analyze
+from modules.research import HM_2023, HM_2025, ResearchError, edition_comparison, research_claim
 from modules.results_view import OUTCOME, comparison_figure
 from modules.score import ScoringError
 
@@ -68,6 +70,36 @@ def library():
 
 def guide():
     st.title("Scoring guide")
+    st.subheader("What makes two figures comparable?")
+    st.write(
+        "Check the legal entity, scope, measurement method, unit, dates and exclusions. Identify company-reported figures, independent estimates and restatements before interpreting a discrepancy."
+    )
+    st.markdown(
+        "[Busch, Johnson & Pioch · Comparing carbon data providers](https://doi.org/10.1111/jiec.13008) · "
+        "[Klaaßen & Stoll · Harmonizing corporate carbon footprints](https://doi.org/10.1038/s41467-021-26349-x) · "
+        "[GHG Protocol · Corporate Standard](https://ghgprotocol.org/corporate-standard)"
+    )
+    st.subheader("Compare two H&M report editions")
+    st.write(
+        "Retrieve the 2023 and 2025 reports and check what each says about 2023 Scope 3 emissions relative to 2019, excluding use-phase emissions. This comparison works without an API key."
+    )
+    if st.button("Retrieve both H&M reports"):
+        try:
+            with st.spinner("Reading both original PDFs…"):
+                st.session_state.edition_review = edition_comparison()
+        except ResearchError as error:
+            st.session_state.pop("edition_review", None)
+            st.error(str(error))
+    if report := st.session_state.get("edition_review"):
+        st.metric("2023 edition · reported change", f"{report['earlier_pct']:.1f}%")
+        st.metric("2025 edition · recomputed change", f"{report['later_pct']:.1f}%")
+        st.write(
+            f"Later edition: ({report['reporting_tonnes']:,} ÷ {report['baseline_tonnes']:,} − 1) × 100. Both editions come from H&M. The difference calls for reviewing the edition and methodology before drawing a conclusion."
+        )
+        st.markdown(
+            f"[2023 report, PDF page 42]({HM_2023}#page=42) · [2025 report, PDF page 41]({HM_2025}#page=41)"
+        )
+    st.subheader("Experimental checklist")
     st.write("Each claim can earn 20 points in each of five dimensions.")
     st.table(
         {
@@ -101,6 +133,75 @@ def guide():
     )
 
 
+def external_review(result):
+    st.subheader("Check other sources")
+    options = {item.claim.id: item for item in result.claims}
+    selection = st.selectbox(
+        "Claim to investigate",
+        list(options),
+        format_func=lambda key: f"{key} · {options[key].claim.original_quote}",
+    )
+    item = options[selection]
+    signature = sha256(result.model_dump_json().encode()).hexdigest()
+    if st.session_state.get("external_signature") != signature:
+        st.session_state.external_signature = signature
+        st.session_state.external_reports = {}
+    reports = st.session_state.external_reports
+    key = os.getenv("OPENAI_API_KEY")
+    st.caption(
+        "Search sends the selected quote and company to OpenAI. GreenCheck reads up to three cited sources, checks excerpts, and recalculates supported numerical comparisons."
+    )
+    if st.button("Search for supporting and conflicting data", disabled=not key):
+        reports.pop(selection, None)
+        try:
+            with st.spinner("Searching publications and checking their original figures…"):
+                reports[selection] = research_claim(create_client(key), item)
+        except ResearchError as error:
+            st.error(str(error))
+    if not key:
+        st.info(
+            "Live GPT search needs an OpenAI API project connected to this server. You can also take the claim into your own ChatGPT chat below."
+        )
+    if report := reports.get(selection):
+        st.subheader(report["finding"])
+        st.caption(
+            f"Catalog finding: {report['catalog_status']}. Checked {report['checked'][:10]}. {report['source_note']}"
+        )
+        if not report["sources"]:
+            st.write("The search returned no eligible cited publications.")
+        for source in report["sources"]:
+            st.link_button(source["title"] or "Open retrieved source", source["url"])
+            st.write(OUTCOME.get(source["status"], source["status"]))
+            st.text(source["reason"])
+            if source.get("quote"):
+                st.text(source["quote"])
+                st.caption(
+                    f"{source['locator']} · {source['edition']} · {source['type']} · {source['relationship']}"
+                )
+            if source.get("rows"):
+                st.dataframe(source["rows"], hide_index=True)
+    with st.expander("Use my own ChatGPT chat"):
+        st.write(
+            "Copy the brief, open your chat, and paste it there. This manual review stays in your ChatGPT account."
+        )
+        st.code(
+            "Investigate this environmental claim using original publications and seek competing datasets. "
+            "Compare company, scope, boundaries, method, period and units. Trace shared data origins and restatements. "
+            "Show the calculation and cite direct source URLs. Mark missing evidence explicitly.\n"
+            + json.dumps(
+                {
+                    "company": result.company,
+                    "claim": item.claim.original_quote,
+                    "catalog_sources": item.source_urls,
+                },
+                ensure_ascii=False,
+            ),
+            language=None,
+        )
+        st.link_button("Open ChatGPT", "https://chatgpt.com/")
+    return reports
+
+
 def display(document, extraction, result):
     st.header(f"Results for {result.company}", anchor="results")
     st.caption(
@@ -118,7 +219,9 @@ def display(document, extraction, result):
     )
     for warning in result.warnings:
         st.warning(warning)
-    details, scoring = st.tabs(["Claim findings", "Scoring breakdown"])
+    details, research, scoring = st.tabs(
+        ["Claim findings", "External evidence", "Scoring breakdown"]
+    )
     by_id = {r.id: r for r in result.evidence}
     with details:
         for item in result.claims:
@@ -139,6 +242,8 @@ def display(document, extraction, result):
                     st.write(f"Experimental rubric: {item.final_score:g}/100")
                     for key, reason in item.score_explanations.items():
                         st.write(f"**{key.capitalize()}** — {reason}")
+    with research:
+        external_reports = external_review(result)
     with scoring:
         st.subheader(f"Experimental rubric · {result.overall_score:g}/100")
         st.write(
@@ -158,6 +263,7 @@ def display(document, extraction, result):
             "url": document.source_url,
         },
         "extraction_mode": extraction.extraction_mode,
+        "external_reviews": external_reports,
         **result.model_dump(),
     }
     st.download_button(

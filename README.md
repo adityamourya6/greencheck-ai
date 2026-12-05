@@ -25,6 +25,10 @@ Open the local address printed by Streamlit. **Example** shows the selected comp
 
 ## What ships
 
+**Investigate conflicting evidence.** Open a finding and select the **External evidence** tab. With a server-side OpenAI API project configured, GreenCheck searches for competing disclosures and datasets, reads cited publications, checks quotations and recalculates comparable figures. The assessment download includes the external evidence. **Scoring guide → Retrieve both H&M reports** reproduces a real difference between two published editions without an API key. See the [methods, peer-reviewed research and worked example](METHODOLOGY.md).
+
+For live search, set `OPENAI_API_KEY` on the Streamlit server and optionally `OPENAI_RESEARCH_MODEL` (default `gpt-4.1`). The research model must support web search and structured outputs. One explicit search sends the selected quote, requests web search, and reads up to three sources in separate model calls. API usage is billed to the configured project. A visitor can also copy a claim brief into their personal ChatGPT chat. That manual path does not import the resulting conversation. [OpenAI web-search API](https://developers.openai.com/api/docs/guides/tools-web-search) · [ChatGPT and API billing](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)
+
 | Part | Implementation |
 | --- | --- |
 | 1 · Foundation | Configuration, validated claim, evidence and result models |

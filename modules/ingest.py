@@ -261,7 +261,8 @@ def validate_url(url: str):
 # Website download
 
 
-def download_website(url: str):
+def download_website(url: str, *, research=False):
+    limit = 20 * 1024 * 1024 if research else MAX_WEB_SIZE
     for _ in range(MAX_REDIRECTS + 1):
         parsed, address = validate_url(url)
         host = parsed.hostname.encode("idna").decode("ascii")
@@ -305,13 +306,16 @@ def download_website(url: str):
                 if response.status != 200:
                     raise IngestionError(f"Website returned HTTP {response.status}.")
                 mime = response.headers.get("Content-Type", "").lower().split(";")[0].strip()
-                if mime not in ("text/html", "application/xhtml+xml", "text/plain"):
+                allowed = {"text/html", "application/xhtml+xml", "text/plain"}
+                if research:
+                    allowed.update({"application/pdf", "text/csv", "application/json"})
+                if mime not in allowed:
                     raise IngestionError("Provide a text or HTML page, or upload the PDF directly.")
                 if response.headers.get("Content-Encoding", "identity").lower() != "identity":
                     raise IngestionError("This page requires compression. Paste its visible text.")
-                body = response.read(MAX_WEB_SIZE + 1, decode_content=False)
-                if len(body) > MAX_WEB_SIZE:
-                    raise IngestionError("Website exceeds the 5 MB download limit.")
+                body = response.read(limit + 1, decode_content=False)
+                if len(body) > limit:
+                    raise IngestionError(f"Website exceeds the {limit // (1024 * 1024)} MB download limit.")
                 return body, url
         except (urllib3.exceptions.HTTPError, OSError, ValueError) as error:
             raise IngestionError("Could not retrieve the website. Try pasting its text.") from error

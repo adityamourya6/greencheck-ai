@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from modules.evidence import DATA, catalog
 from modules.pipeline import analyze
+from modules.research import HM_2023, HM_2025
 from modules.results_view import OUTCOME, comparison_figure
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,10 +45,20 @@ def finding(item, records):
         if sources
         else ""
     )
+    brief = escape(
+        f"Investigate this claim about {item.claim.company}: {item.claim.original_quote}\n"
+        "Search primary datasets for supporting and conflicting figures. Check the company, scopes, "
+        "boundaries, years, units and report editions. Show calculations, source URLs and unresolved differences.\n"
+        + "\n".join(item.source_urls)
+    )
     return f"""<article class="finding" id="claim-{escape(item.claim.id)}">
     <span class="outcome {item.status}">{OUTCOME[item.status]}</span>
     <blockquote>{escape(item.claim.original_quote)}</blockquote>
-    <p>{escape(item.reason)}</p>{citations}</article>"""
+    <p>{escape(item.reason)}</p>{citations}
+    <details class="chat-brief"><summary>Check this claim in my ChatGPT</summary>
+    <p>Copy this research brief and paste it into your own chat.</p>
+    <textarea readonly rows="5" aria-label="ChatGPT research brief">{brief}</textarea>
+    <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></details></article>"""
 
 
 def render(app_url="", company="Shell plc"):
@@ -82,6 +93,16 @@ def render(app_url="", company="Shell plc"):
         figure=figure,
         app_link=application_link(app_url),
         count=len(catalog()),
+        research_url=f"{REPO}/blob/main/METHODOLOGY.md",
+        edition_note=(
+            f'<aside class="edition-note"><h3>When two report editions disagree</h3>'
+            f"<p>For 2023 versus 2019, H&amp;M originally reported a 22% Scope 3 reduction excluding use-phase emissions. "
+            f"The 2025 edition lists 5,438,000 and 7,442,000 tonnes for those years, implying a 26.9% decrease. "
+            f"Both figures originate with H&amp;M. Check which edition a claim uses.</p>"
+            f'<a href="{HM_2023}#page=42">Original report</a> · <a href="{HM_2025}#page=41">Later inventory</a></aside>'
+            if company == "H&M Group"
+            else ""
+        ),
         totals=totals,
         coverage=f"{result.evidence_coverage:g}%",
         covered=result.supported_count + result.contradicted_count,

@@ -40,6 +40,8 @@ p {max-width:72ch}
 .finding p {margin:.5rem 0}
 .sources {margin:.8rem 0 0;color:var(--muted);font-size:.88rem}
 .sources a {font-weight:600}.sources li {margin:.25rem 0}.sources ul {margin:0;padding-left:1.25rem}
+.chat-brief {margin-top:.85rem;font-size:.91rem}.chat-brief textarea {display:block;width:100%;resize:vertical;font:inherit;color:var(--ink);padding:.65rem;margin:.5rem 0}
+.edition-note {border-left:4px solid var(--accent);padding:1rem 1.4rem;margin:1rem 0;background:#e3edef}.edition-note h3 {margin:0}
 .rubric {padding:1rem 0;border-block:1px solid var(--line);margin:1.5rem 0}
 summary {cursor:pointer;font-weight:650}
 .rubric summary span {float:right;font-variant-numeric:tabular-nums}

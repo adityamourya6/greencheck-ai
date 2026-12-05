@@ -51,7 +51,7 @@ Evidence, specificity, consistency, completeness and verifiability each contribu
 3. Apply the tightest ceiling. Any contradiction caps the result at 79. A contradiction rate of at least 25% caps it at 59, and at least 50% caps it at 39. Coverage below 50% caps it at 59, and below 25% caps it at 39.
 4. Grade the result as Credible (80+), Mixed (60+), or Weak (40+). Below 40, a contradiction gives High Greenwashing Risk. Otherwise the grade is Low Credibility – Not Established. Coverage below 25% always produces Insufficient Evidence. Empty extractions receive no score.
 
-A low score can reflect missing information. The rubric is an uncalibrated screening tool for the supplied text. Review the cited records before drawing conclusions about a company. Percentage changes use a 0.5 percentage-point tolerance, or 1 point for approximate language. Absolute levels require equality in tonnes. Target matches establish the published commitment only.
+A low score can reflect missing information. The rubric is an uncalibrated screening tool for the supplied text. Review the cited records before drawing conclusions about a company. Historical changes use a 0.5 percentage-point tolerance, or 1 point for approximate language. A claim in the opposite direction is contradicted when the source resolves the direction. If display rounding leaves the direction unresolved, or only makes the claimed amount possible, the verdict is Unverifiable. A matching reported absolute amount is supported at the precision shown in the source. Explicit target percentages are checked against the published commitment, with a 1-point allowance for approximate wording. A target match documents the commitment only.
 
 ## Tests and continuous integration
 

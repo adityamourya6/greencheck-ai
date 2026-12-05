@@ -95,6 +95,63 @@ def test_examples_end_to_end():
         assert analyze(company, "text", text)[2] == result
 
 
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "In 2023, Shell reduced Scope 1 emissions by about 31% compared with 2016.",
+        "Shell's Scope 1 emissions fell by about 31% between 2016 and 2023.",
+        "From 2016 to 2023, Shell reduced Scope 1 emissions by about 31%.",
+        "Between 2016 and 2023, Shell reduced Scope 1 emissions by about 31%.",
+        "Shell reduced Scope 1 emissions by about 31% compared with 2016 in 2023.",
+    ],
+)
+def test_equivalent_date_forms_preserve_verdict_and_score(wording):
+    reference = analyze("Shell", "text", SHELL)[2]
+    result = analyze("Shell", "text", wording)[2]
+    item = result.claims[0]
+    assert item.claim.original_quote == wording
+    assert item.status == "Supported"
+    assert item.evidence_ids == reference.claims[0].evidence_ids
+    assert item.scores == reference.claims[0].scores
+    assert result.overall_score == reference.overall_score
+
+
+@pytest.mark.parametrize(
+    "company, statement, status",
+    [
+        (
+            "Delta",
+            "Delta increased Scope 1 emissions by 0.2% in 2024 compared with 2019.",
+            "Contradicted",
+        ),
+        (
+            "Shell",
+            "Our market-based Scope 2 emissions fell by about 0.2% from 2022 to 2023.",
+            "Unverifiable",
+        ),
+        (
+            "Shell",
+            "Our Scope 1 emissions totaled 49.99 million tonnes CO2e in 2023.",
+            "Unverifiable",
+        ),
+        ("Shell", "Our Scope 1 emissions totaled 50 million tonnes CO2e in 2023.", "Supported"),
+        ("Shell", "Our Scope 1 emissions totaled 49 million tonnes CO2e in 2023.", "Contradicted"),
+        (
+            "Shell",
+            "We reduced Scope 1 emissions by 29.6% in 2023 compared with 2016.",
+            "Unverifiable",
+        ),
+        ("Delta", "Delta aims to use 10.4% sustainable aviation fuel by 2030.", "Contradicted"),
+        ("Delta", "Delta aims to use about 10.4% sustainable aviation fuel by 2030.", "Supported"),
+    ],
+)
+def test_direction_and_source_precision(company, statement, status):
+    result = analyze(company, "text", statement)[2]
+    item = result.claims[0]
+    assert item.status == status and item.evidence_ids and item.source_urls
+    assert result.evidence_coverage == (0 if status == "Unverifiable" else 100)
+
+
 def test_partial_coverage_and_penalty():
     _, _, result = analyze(
         "Shell",

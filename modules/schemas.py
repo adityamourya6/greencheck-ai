@@ -11,6 +11,8 @@ class Evidence(BaseModel):
     year: int
     baseline_year: int | None = None
     value: float | None = Field(default=None, allow_inf_nan=False)
+    # Smallest unit the publisher reported (e.g. 1,000,000 for a chart in whole million tonnes).
+    precision: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     unit: str
     scope: str
     boundary: str

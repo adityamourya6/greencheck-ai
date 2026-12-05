@@ -1,13 +1,19 @@
 """Match quoted assertions to comparable company records before any model interpretation."""
 
 import json
-import math
 import re
 
 from openai import OpenAIError
 
 from config import MAX_AI_VERIFICATIONS, NUMERIC_TOLERANCE, OPENAI_MODEL
-from modules.evidence import COMPANIES, calculate_change, find_company, get_evidence
+from modules.evidence import (
+    COMPANIES,
+    calculate_change,
+    change_range,
+    find_company,
+    get_evidence,
+    value_range,
+)
 from modules.schemas import VerificationDraft, VerifiedClaim
 
 # Consume the entire metric phrase. An unrecognized modifier leaves the assertion unmatched.
@@ -47,20 +53,54 @@ def verdict(claim, status, reason, records=(), method="insufficient_evidence", *
     )
 
 
+LEADING_DATES = re.compile(
+    rf"^(?:in (?P<end>{YEAR})|from (?P<start>{YEAR}) to (?P<stop>{YEAR})),?\s+"
+)
+BASE_START = re.compile(
+    rf"\b(?:compared (?:with|to)|relative to|against|from|since) (?:a |the )?{YEAR}\b"
+)
+
+
 def normalized(quote, company):
+    """Canonical word order, so equivalent phrasings reach the same comparison."""
     text = " ".join(quote.casefold().strip().rstrip(".!").split())
+    text = re.sub(rf"\bbetween ({YEAR}) and ({YEAR})\b", r"from \1 to \2", text)
+    text = re.sub(r",\s+(?=compared |relative to |against |since |in (?:19|20)\d\d\b)", " ", text)
+    lead = LEADING_DATES.match(text)
+    if lead:
+        text = text[lead.end() :]
     match = find_company(company)
     names = COMPANIES[match["id"]] if match else (company,)
     subjects = "|".join(re.escape(n.casefold()) for n in sorted(names, key=len, reverse=True))
-    return re.sub(rf"^(?:{subjects}|we|the company)(?:'s|’s)?\s+", "", text)
+    text = re.sub(rf"^(?:{subjects}|we|the company)(?:'s|’s)?\s+", "", text)
+    if lead and lead["end"]:
+        base = BASE_START.search(text)
+        if base:
+            text = f"{text[: base.start()]}in {lead['end']} {text[base.start() :]}"
+        else:
+            text += f" in {lead['end']}"
+    elif lead:
+        text += f" from {lead['start']} to {lead['stop']}"
+    return text
 
 
-def compare(claim, rows, claimed, observed, unit, reason, tolerance):
-    status = (
-        "Supported"
-        if math.isclose(claimed, observed, rel_tol=0, abs_tol=tolerance)
-        else "Contradicted"
-    )
+def compare(claim, rows, claimed, observed, unit, reason, tolerance, observed_range=None):
+    """Distinguish agreement with the displayed value from unresolved extra digits."""
+    low, high = observed_range or (observed, observed)
+    is_change = unit == "percentage points" and len(rows) == 2
+    if is_change and ((claimed > 0 and high <= 0) or (claimed < 0 and low >= 0)):
+        status = "Contradicted"
+        reason += " The reported figures rule out the claimed direction."
+    elif claimed < low - tolerance or claimed > high + tolerance:
+        status = "Contradicted"
+    elif is_change and claimed != 0 and low <= 0 <= high:
+        status = "Unverifiable"
+        reason += " Display rounding leaves the direction unresolved."
+    elif abs(claimed - observed) <= tolerance:
+        status = "Supported"
+    else:
+        status = "Unverifiable"
+        reason += " The value is compatible with rounding, but the source cannot establish that level of detail."
     return verdict(
         claim,
         status,
@@ -76,7 +116,11 @@ def compare(claim, rows, claimed, observed, unit, reason, tolerance):
 
 def check_change(claim, statement, rows):
     for prefix in (HIST, PASSIVE):
-        for dates in (rf"in (?P<end>{YEAR}) {BASE}", rf"from (?P<base>{YEAR}) to (?P<end>{YEAR})"):
+        for dates in (
+            rf"in (?P<end>{YEAR}) {BASE}",
+            rf"{BASE} in (?P<end>{YEAR})",
+            rf"from (?P<base>{YEAR}) to (?P<end>{YEAR})",
+        ):
             m = re.fullmatch(prefix + PERCENT + " " + dates, statement)
             if not m:
                 continue
@@ -93,13 +137,35 @@ def check_change(claim, statement, rows):
                 1 if m["direction"] in ("increased", "raised", "rose") else -1
             )
             tolerance = NUMERIC_TOLERANCE if m["approx"] else 0.5
+            limits = change_range(start, end)
+            if limits is None:
+                return verdict(
+                    claim,
+                    "Unverifiable",
+                    "The rounded baseline can be zero, so a finite percentage range cannot be established.",
+                    [start, end],
+                    "deterministic",
+                )
+            low, high = limits
             reason = (
                 f"({end.value:,.0f} − {start.value:,.0f}) ÷ {start.value:,.0f} × 100 = "
                 f"{change:+.2f}% from {start.year} to {end.year}. Claimed {value:+g}% "
                 f"with a {tolerance:g} percentage-point tolerance."
             )
+            if high - low > 0.005:
+                reason += (
+                    f" Allowing for display rounding alone gives a change between "
+                    f"{low:+.2f}% and {high:+.2f}%."
+                )
             return compare(
-                claim, [start, end], value, change, "percentage points", reason, tolerance
+                claim.model_copy(update={"baseline_year": start.year, "reporting_year": end.year}),
+                [start, end],
+                value,
+                change,
+                "percentage points",
+                reason,
+                tolerance,
+                (low, high),
             )
 
 
@@ -145,7 +211,15 @@ def check_target(claim, statement, rows):
         reason += (
             f" The reported target is {record.value:g}{record.unit}. The claim gives {value:g}%."
         )
-        return compare(claim, candidates, value, record.value, "percentage points", reason, 0.5)
+        return compare(
+            claim,
+            candidates,
+            value,
+            record.value,
+            "percentage points",
+            reason,
+            NUMERIC_TOLERANCE if m["approx"] else 0,
+        )
     return verdict(claim, "Supported", reason, candidates, "deterministic")
 
 
@@ -168,14 +242,18 @@ def deterministic(claim, records):
             if len(matching) == 1:
                 row = matching[0]
                 value = float(m["v"].replace(",", "")) * (1e6 if m["scale"] else 1)
+                reason = (
+                    f"The inventory lists {row.value:,.0f} tCO2e for {row.year}. "
+                    f"The claim gives {value:,.0f} tCO2e."
+                )
+                if row.precision and row.precision > 1:
+                    low, high = value_range(row)
+                    reason += (
+                        f" The source reports to the nearest {row.precision:,.0f} t, "
+                        f"so any value from {low:,.0f} to {high:,.0f} is consistent with it."
+                    )
                 return compare(
-                    claim,
-                    matching,
-                    value,
-                    row.value,
-                    "tCO2e",
-                    f"The inventory lists {row.value:,.0f} tCO2e for {row.year}. The claim gives {value:,.0f} tCO2e.",
-                    0,
+                    claim, matching, value, row.value, "tCO2e", reason, 0, value_range(row)
                 )
         break
     else:

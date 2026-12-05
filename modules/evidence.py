@@ -33,7 +33,7 @@ def catalog():
             records.append(
                 Evidence(
                     **{
-                        k: v or None if k in ("value", "baseline_year") else v
+                        k: v or None if k in ("value", "precision", "baseline_year") else v
                         for k, v in row.items()
                     },
                     publisher=source["publisher"],
@@ -52,6 +52,12 @@ def get_evidence(company):
     return [r for r in catalog() if match and r.company == match["name"]]
 
 
+def value_range(record):
+    """Display-rounding envelope; it does not quantify measurement uncertainty."""
+    half = (record.precision or 0) / 2
+    return max(0, record.value - half), record.value + half
+
+
 def calculate_change(start, end):
     if start.kind != "inventory" or end.kind != "inventory" or start.year >= end.year:
         return None
@@ -61,3 +67,12 @@ def calculate_change(start, end):
     if not start.value or end.value is None:
         return None
     return 100 * (end.value - start.value) / start.value
+
+
+def change_range(start, end):
+    """Smallest and largest percentage change the rounded endpoints allow."""
+    s_lo, s_hi = value_range(start)
+    e_lo, e_hi = value_range(end)
+    if s_lo <= 0:
+        return None
+    return 100 * (e_lo - s_hi) / s_hi, 100 * (e_hi - s_lo) / s_lo

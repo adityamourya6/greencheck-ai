@@ -49,6 +49,7 @@ def library():
                 "Metric": r.metric,
                 "Value": r.value,
                 "Unit": r.unit,
+                "Display increment": r.precision,
                 "Boundary": r.boundary,
                 "Location": r.locator,
                 "Source": r.source_url,

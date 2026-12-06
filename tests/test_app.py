@@ -52,3 +52,22 @@ def test_website_with_openai_enabled(monkeypatch):
     assert not app.exception and app.metric[0].value == "1 / 1"
     factory.assert_called_once_with("test-only", provider="OpenAI", model=None, base_url=None)
     client.responses.parse.assert_called()
+
+
+def test_pdf_under_default_shell_requires_report_company():
+    import pymupdf
+
+    with pymupdf.open() as doc:
+        doc.new_page().insert_text((40, 80), "NIKE reduced its carbon emissions by 10% in 2025.")
+        pdf = doc.tobytes()
+    app = AppTest.from_file(str(APP), default_timeout=30).run()
+    app.radio(key="input_source").set_value("PDF").run()
+    app.file_uploader[0].set_value(("NIKE.pdf", pdf, "application/pdf")).run()
+    assert not app.exception
+    assert not any(w.label == "Analyze passage" for w in app.button)
+    next(w for w in app.text_input if w.label == "Company named in this PDF").set_value(
+        "NIKE"
+    ).run()
+    next(w for w in app.button if w.label == "Analyze passage").click().run()
+    assert not app.exception and any(w.value == "Results for NIKE" for w in app.header)
+    assert any("0 from AI and 1 from offline rules" in w.value for w in app.caption)

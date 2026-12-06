@@ -256,6 +256,11 @@ def display(document, extraction, result):
         f"{document.word_count} input words · {extraction.extraction_mode} extraction. "
         "Coverage counts claims that could be checked against comparable evidence."
     )
+    ai_count = sum(claim.extraction_method == "gpt" for claim in extraction.claims)
+    st.caption(
+        f"Retained claims: {ai_count} from AI and {len(extraction.claims) - ai_count} from offline rules. "
+        f"Processed {extraction.chunks_processed} of {extraction.total_chunks} text sections."
+    )
     if document.table_checks:
         st.subheader("Arithmetic in the uploaded report")
         st.caption(
@@ -317,6 +322,10 @@ def display(document, extraction, result):
             "url": document.source_url,
         },
         "extraction_mode": extraction.extraction_mode,
+        "retained_ai_claims": ai_count,
+        "retained_rule_claims": len(extraction.claims) - ai_count,
+        "chunks_processed": extraction.chunks_processed,
+        "total_chunks": extraction.total_chunks,
         "external_reviews": external_reports,
         "report_table_checks": document.table_checks,
         **result.model_dump(),
@@ -329,7 +338,7 @@ def display(document, extraction, result):
     )
 
 
-def review():
+def review(company):
     st.title("Review a claim")
     st.write("Explore the example results below, or choose an input to check your own passage.")
     with st.expander("How to use GreenCheck"):
@@ -363,6 +372,16 @@ def review():
         upload = st.file_uploader("Searchable PDF", type=["pdf"])
         content = upload.getvalue() if upload else b""
         filename = upload.name if upload else filename
+        if upload and company in examples:
+            company = st.text_input(
+                "Company named in this PDF",
+                key=f"pdf-entity-{upload.file_id}",
+                placeholder="Enter the reporting company, for example NIKE, Inc.",
+                help="This name determines which company's evidence is used.",
+            ).strip()
+            if not company:
+                st.info("Enter the company named on the report before analyzing it.")
+                return
         if st.checkbox("Review selected PDF pages"):
             cols = st.columns(2)
             first = cols[0].number_input("First PDF page", min_value=1, value=1)
@@ -416,7 +435,7 @@ def offline_example(selected_company):
 
 
 if view == "Claim review":
-    review()
+    review(company)
 elif view == "Evidence library":
     library()
 else:

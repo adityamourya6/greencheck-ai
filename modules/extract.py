@@ -449,6 +449,10 @@ def extract_with_rules(text: str) -> list[ExtractedClaimDraft]:
     for sentence in sentences:
         sentence = sentence.strip()
 
+        if re.fullmatch(
+            r"(?:sustainability|environmental) (?:data|report)(?: [0-9]+)?", sentence, re.IGNORECASE
+        ):
+            continue
         if len(sentence) < 15:
             continue
 
@@ -525,8 +529,6 @@ def normalize_claim(text: str) -> str:
 def extract_claims(company, document, client=None):
     chunks = chunk_text(document)
     warnings = []
-    if len(chunks) > MAX_CHUNKS:
-        warnings.append(f"Partial document: analyzed the first {MAX_CHUNKS} chunks.")
     claims, seen, modes = [], set(), set()
     processed = 0
     for chunk in chunks[:MAX_CHUNKS]:
@@ -576,6 +578,8 @@ def extract_claims(company, document, client=None):
             )
         if len(seen) > MAX_TOTAL_CLAIMS:
             break
+    if processed < len(chunks):
+        warnings.append(f"Partial document: processed {processed} of {len(chunks)} text sections.")
     mode = "mixed" if len(modes) > 1 else ("live" if modes == {"gpt"} else "offline")
     return ExtractionResult(
         company=company,

@@ -6,8 +6,8 @@ from hashlib import sha256
 
 import streamlit as st
 
+from modules.ai import PROVIDERS, create_client
 from modules.evidence import DATA, get_evidence
-from modules.extract import create_client
 from modules.ingest import IngestionError
 from modules.pipeline import analyze
 from modules.research import HM_2023, HM_2025, ResearchError, edition_comparison, research_claim
@@ -33,6 +33,36 @@ if company == "Other company":
 records = get_evidence(company)
 st.sidebar.caption(f"{len(records)} evidence records · Corporate disclosures")
 st.sidebar.divider()
+with st.sidebar.expander("AI mode · bring your own key"):
+    providers = ["OpenAI", "NVIDIA (free API key)"]
+    custom_endpoint = os.getenv("GREENCHECK_CUSTOM_BASE_URL")
+    if custom_endpoint:
+        providers.append("Other OpenAI-compatible")
+    provider = st.selectbox("Provider", providers, key="ai_provider")
+    preset = PROVIDERS[provider]
+    env_name = {"OpenAI": "OPENAI_API_KEY", "NVIDIA (free API key)": "NVIDIA_API_KEY"}.get(provider)
+    env_key = os.getenv(env_name) if env_name else None
+    typed_key = st.text_input(
+        "API key",
+        type="password",
+        key=f"credential-{provider}",
+        placeholder=preset["key_hint"],
+        help="Kept only in this browser session's memory. Never written to disk or sent anywhere except the provider.",
+    )
+    api_key = typed_key.strip() or env_key
+    model_name = base_url = None
+    if provider != "OpenAI":
+        model_name = st.text_input("Model", value=preset["model"]).strip()
+        base_url = preset["base_url"] or custom_endpoint
+        st.caption(f"Provider endpoint: {base_url}")
+    if provider.startswith("NVIDIA"):
+        st.caption("Free keys: build.nvidia.com → Get API Key. Keys start with nvapi-.")
+
+
+def ai_client():
+    return create_client(api_key, provider=provider, model=model_name, base_url=base_url)
+
+
 st.sidebar.caption(
     "Analysis applies to the submitted passage. Source editions and reporting boundaries appear with each citation."
 )
@@ -156,7 +186,7 @@ def external_review(result):
         st.session_state.external_signature = signature
         st.session_state.external_reports = {}
     reports = st.session_state.external_reports
-    key = os.getenv("OPENAI_API_KEY")
+    key = api_key if provider == "OpenAI" else None
     st.caption(
         "Search sends the selected quote and company to OpenAI. GreenCheck reads up to three cited sources, checks excerpts, and recalculates supported numerical comparisons."
     )
@@ -164,12 +194,12 @@ def external_review(result):
         reports.pop(selection, None)
         try:
             with st.spinner("Searching publications and checking their original figures…"):
-                reports[selection] = research_claim(create_client(key), item)
+                reports[selection] = research_claim(ai_client(), item)
         except ResearchError as error:
             st.error(str(error))
     if not key:
         st.info(
-            "Live GPT search needs an OpenAI API project connected to this server. You can also take the claim into your own ChatGPT chat below."
+            "Web search needs an OpenAI key in AI mode (other providers have no built-in web search). You can also take the claim into your own ChatGPT chat below."
         )
     if report := reports.get(selection):
         st.subheader(report["finding"])
@@ -242,6 +272,11 @@ def display(document, extraction, result):
         for item in result.claims:
             with st.expander(f"{item.claim.id}   ·   {OUTCOME[item.status]}", expanded=True):
                 st.text(item.claim.original_quote)
+                if (
+                    item.claim.extraction_method == "gpt"
+                    and item.claim.text != item.claim.original_quote
+                ):
+                    st.caption(f"AI restatement: {item.claim.text}")
                 st.text(item.reason)
                 figure = comparison_figure(item, by_id)
                 if figure:
@@ -252,9 +287,7 @@ def display(document, extraction, result):
                 )
                 for eid in item.evidence_ids:
                     row = by_id[eid]
-                    st.markdown(
-                        f"[{row.source_title}]({row.source_url}) · {row.locator} · `{eid}`"
-                    )
+                    st.markdown(f"[{row.source_title}]({row.source_url}) · {row.locator} · `{eid}`")
                 if result.evidence_coverage:
                     with st.popover("Claim rubric details"):
                         st.write(f"Experimental rubric: {item.final_score:g}/100")
@@ -337,14 +370,13 @@ def review():
             page_range = (first, last)
     else:
         content = st.text_input("Public webpage URL", placeholder="https://…")
-    key = os.getenv("OPENAI_API_KEY")
     live = st.checkbox(
-        "Use GPT for extraction and contextual verification",
-        disabled=not key,
-        help="Sends the selected text and relevant evidence to OpenAI. Offline rules run by default.",
+        f"Use AI mode ({provider.split(' (')[0]}) for extraction and contextual verification",
+        disabled=not api_key,
+        help="Sends the selected text and relevant evidence to the chosen provider. Offline rules run by default.",
     )
-    if not key:
-        st.caption("Offline mode is available without an API key.")
+    if not api_key:
+        st.caption("Offline mode runs without a key. Add one under AI mode in the sidebar.")
     submitted = st.button("Analyze passage", type="primary")
     if submitted:
         st.session_state.pop("review_result", None)
@@ -355,7 +387,7 @@ def review():
                     {"Example": "text", "Text": "text", "Website": "url", "PDF": "pdf"}[source],
                     content,
                     filename,
-                    create_client(key) if live else None,
+                    ai_client() if live else None,
                     page_range,
                 )
             st.session_state.review_result = (
@@ -367,7 +399,7 @@ def review():
                 page_range,
                 result,
             )
-        except (IngestionError, ScoringError) as error:
+        except (IngestionError, ScoringError, ValueError) as error:
             st.error(str(error))
     saved = st.session_state.get("review_result")
     if saved and saved[:6] == (company, source, filename, content, live, page_range):

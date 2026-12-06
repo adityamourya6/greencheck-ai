@@ -2,12 +2,11 @@ import json
 import re
 import unicodedata
 
-from openai import OpenAI, OpenAIError
+from openai import OpenAIError
 
 from config import (
     CHUNK_OVERLAP,
     CHUNK_SIZE,
-    EXTRACTION_TIMEOUT,
     MAX_CHUNKS,
     MAX_CLAIMS_PER_CHUNK,
     MAX_TOTAL_CLAIMS,
@@ -161,6 +160,16 @@ current_state:
 aspirational:
     A non-measurable ambition.
 
+TEXT FIELD:
+
+Restate each claim in "text" as one plain sentence.
+For a historical percentage change use exactly:
+"<company> reduced|increased <metric> by [about ]<number>% in <end year> compared with <base year>."
+For example: "Shell reduced Scope 1 emissions by about 31% in 2023 compared with 2016."
+Write "about" only when the quote says roughly, about, around or approximately.
+Use only numbers and years that appear in the quote. Never convert words
+such as "halved" into numbers.
+
 For a percentage reduction, numeric_value
 should contain the stated positive reduction
 percentage and unit should be "percent".
@@ -263,8 +272,10 @@ def find_source_page(document: str, position: int) -> int | None:
 # Openai client
 
 
-def create_client(api_key):
-    return OpenAI(api_key=api_key, timeout=EXTRACTION_TIMEOUT, max_retries=1)
+def create_client(api_key, provider="OpenAI", model=None, base_url=None):
+    from modules.ai import create_client as connect
+
+    return connect(api_key, provider, model, base_url)
 
 
 # Live gpt extraction
@@ -278,6 +289,12 @@ def extract_with_gpt(client, company: str, chunk: str) -> list[ExtractedClaimDra
     )
 
     try:
+        from modules.ai import ChatClient
+
+        if isinstance(client, ChatClient):
+            parsed = client.parse(EXTRACTION_PROMPT, user_payload, ClaimExtractionOutput, 6000)
+            return parsed.claims[:MAX_CLAIMS_PER_CHUNK]
+
         response = client.responses.parse(
             model=OPENAI_MODEL,
             instructions=EXTRACTION_PROMPT,
@@ -301,10 +318,12 @@ def extract_with_gpt(client, company: str, chunk: str) -> list[ExtractedClaimDra
         raise
 
     except OpenAIError as error:
-        raise ExtractionError(f"OpenAI extraction failed: {type(error).__name__}") from error
+        status = getattr(error, "status_code", None)
+        detail = f" (HTTP {status})" if status else ""
+        raise ExtractionError(f"AI provider error: {type(error).__name__}{detail}") from error
 
     except (ValueError, TypeError) as error:
-        raise ExtractionError("AI returned invalid claim data.") from error
+        raise ExtractionError(f"AI returned invalid claim data: {str(error)[:160]}") from error
 
 
 # Offline classification
@@ -517,9 +536,9 @@ def extract_claims(company, document, client=None):
             try:
                 drafts = extract_with_gpt(client, company, chunk["text"])
                 method = "gpt"
-            except ExtractionError:
+            except ExtractionError as error:
                 warnings.append(
-                    f"GPT extraction unavailable in chunk {processed}. Used offline rules."
+                    f"AI extraction unavailable in chunk {processed}: {error} Used offline rules."
                 )
                 drafts = extract_with_rules(chunk["text"])
         else:
